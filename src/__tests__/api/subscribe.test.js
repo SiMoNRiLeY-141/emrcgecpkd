@@ -1,11 +1,19 @@
 import handler from "../../pages/api/subscribe";
 
-jest.mock("../../lib/supabase", () => ({
+jest.mock("../../lib/supabaseAdmin", () => ({
   __esModule: true,
-  default: { from: jest.fn() },
+  isSupabaseAdminConfigured: true,
+  getSupabaseAdmin: jest.fn(),
 }));
 
-import supabase from "../../lib/supabase";
+jest.mock("../../lib/serverRateLimit", () => ({
+  __esModule: true,
+  getClientIp: jest.fn(() => "127.0.0.1"),
+  consumeRateLimit: jest.fn(() => Promise.resolve(true)),
+}));
+
+import { getSupabaseAdmin } from "../../lib/supabaseAdmin";
+import { consumeRateLimit } from "../../lib/serverRateLimit";
 
 function createMockRes() {
   return {
@@ -48,29 +56,44 @@ describe("POST /api/subscribe", () => {
 
     expect(res.statusCode).toBe(400);
     expect(res.body).toEqual({ error: "Enter a valid email address." });
+    expect(consumeRateLimit).not.toHaveBeenCalled();
   });
 
-  it("inserts a new email without reading subscriber data", async () => {
-    const insert = jest.fn().mockResolvedValue({ error: null });
-    supabase.from.mockReturnValue({ insert });
+  it("throttles repeated submissions per IP", async () => {
+    consumeRateLimit.mockResolvedValueOnce(false);
     const res = createMockRes();
 
     await handler({ method: "POST", body: { email: "new@example.com" } }, res);
 
-    expect(supabase.from).toHaveBeenCalledWith("newsletter_subscribers");
-    expect(insert).toHaveBeenCalledWith([{ email: "new@example.com" }]);
+    expect(res.statusCode).toBe(429);
+    expect(getSupabaseAdmin).not.toHaveBeenCalled();
+  });
+
+  it("inserts a new email with the service role after validation", async () => {
+    const insert = jest.fn().mockResolvedValue({ error: null });
+    getSupabaseAdmin.mockReturnValue({
+      from: jest.fn(() => ({ insert })),
+    });
+    const res = createMockRes();
+
+    await handler({ method: "POST", body: { email: "new@example.com" } }, res);
+
+    expect(getSupabaseAdmin).toHaveBeenCalled();
     expect(res.statusCode).toBe(200);
     expect(res.body).toEqual({
       message: "Thanks! Your subscription is confirmed.",
     });
+    expect(insert).toHaveBeenCalledWith([{ email: "new@example.com" }]);
     expect(res.headers["Cache-Control"]).toBe("no-store");
   });
 
   it("returns the same success response for duplicate emails", async () => {
-    supabase.from.mockReturnValue({
-      insert: jest.fn().mockResolvedValue({
-        error: { code: "23505", message: "duplicate key" },
-      }),
+    getSupabaseAdmin.mockReturnValue({
+      from: jest.fn(() => ({
+        insert: jest.fn().mockResolvedValue({
+          error: { code: "23505", message: "duplicate key" },
+        }),
+      })),
     });
     const res = createMockRes();
 
@@ -86,10 +109,12 @@ describe("POST /api/subscribe", () => {
   });
 
   it("returns 500 when the insert fails unexpectedly", async () => {
-    supabase.from.mockReturnValue({
-      insert: jest
-        .fn()
-        .mockResolvedValue({ error: { code: "OTHER", message: "DB error" } }),
+    getSupabaseAdmin.mockReturnValue({
+      from: jest.fn(() => ({
+        insert: jest
+          .fn()
+          .mockResolvedValue({ error: { code: "OTHER", message: "DB error" } }),
+      })),
     });
     const res = createMockRes();
 

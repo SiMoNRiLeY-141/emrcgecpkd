@@ -9,7 +9,6 @@ import {
   ChevronUp,
 } from "lucide-react";
 import { toPng } from "html-to-image";
-import supabase from "../lib/supabase";
 import AvatarEditor from "react-avatar-editor";
 import { playClick, playHover } from "../utils/audio";
 
@@ -56,6 +55,8 @@ const JoinClub = () => {
   const [scale, setScale] = useState(1);
   const [isEditingImg, setIsEditingImg] = useState(false);
   const [isExistingMember, setIsExistingMember] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState("");
 
   const handleInputChange = (field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -73,61 +74,44 @@ const JoinClub = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     playClick();
-
-    const normalizedEmail = formData.email.trim().toLowerCase();
+    setErrorMessage("");
+    setIsSubmitting(true);
 
     try {
-      // 1. Check if user exists by email
-      const { data: existingUser } = await supabase
-        .from("members")
-        .select("*")
-        .eq("email", normalizedEmail)
-        .single();
-
-      if (existingUser) {
-        setFormData({
-          name: existingUser.name,
-          email: existingUser.email,
-          department: existingUser.department,
-          batch: existingUser.batch,
-        });
-        setMemberId(existingUser.member_id);
-        setIsExistingMember(true);
-        return;
-      }
-
-      // 2. Generate Unique ID if new
-      const year = new Date().getFullYear();
-      const randomNum = Math.floor(Math.random() * 1000)
-        .toString()
-        .padStart(3, "0");
-      const newId = `EMRC-${year}-${randomNum}`;
-      setMemberId(newId);
-      setIsExistingMember(false);
-
-      const { error } = await supabase.from("members").insert([
-        {
-          name: formData.name,
-          email: normalizedEmail,
+      const response = await fetch("/api/join-club", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: formData.name.trim(),
+          email: formData.email.trim().toLowerCase(),
           department: formData.department,
-          batch: formData.batch,
-          member_id: newId,
-        },
-      ]);
-      if (error)
-        console.log(
-          "Note: Could not insert member. Please check Supabase table configuration.",
-          error,
+          batch: formData.batch.trim(),
+        }),
+      });
+
+      const payload = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(
+          payload.error || "Enrollment failed. Please try again later.",
         );
-    } catch (err) {
-      console.log("Error checking or inserting to supabase:", err);
-      if (!memberId) {
-        const year = new Date().getFullYear();
-        const randomNum = Math.floor(Math.random() * 1000)
-          .toString()
-          .padStart(3, "0");
-        setMemberId(`EMRC-${year}-${randomNum}`);
       }
+
+      setFormData({
+        name: payload.name,
+        email: payload.email,
+        department: payload.department,
+        batch: payload.batch,
+      });
+      setMemberId(payload.member_id);
+      setIsExistingMember(payload.created !== true);
+    } catch (err) {
+      console.error("Error enrolling member:", err);
+      setErrorMessage(
+        err?.message || "Enrollment failed. Please try again later.",
+      );
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -354,12 +338,21 @@ const JoinClub = () => {
                     </div>
                   )}
 
+                  {errorMessage && (
+                    <p
+                      role="alert"
+                      className="error-message text-center text-[11px] font-mono text-rose-300 bg-rose-500/5 border border-rose-500/30 rounded-xl p-3"
+                    >
+                      {errorMessage}
+                    </p>
+                  )}
+
                   <button
                     type="submit"
-                    className="p-3.5 rounded-[50px] bg-gradient-to-r from-accent-primary/80 to-accent-secondary/80 text-white font-bold text-xs tracking-[2px] cursor-pointer transition-all duration-300 hover:scale-[1.01] hover:from-accent-primary hover:to-accent-secondary hover:shadow-[0_0_20px_rgba(0,240,255,0.35)]"
-                    disabled={isEditingImg}
+                    className="p-3.5 rounded-[50px] bg-gradient-to-r from-accent-primary/80 to-accent-secondary/80 text-white font-bold text-xs tracking-[2px] cursor-pointer transition-all duration-300 hover:scale-[1.01] hover:from-accent-primary hover:to-accent-secondary hover:shadow-[0_0_20px_rgba(0,240,255,0.35)] disabled:opacity-50 disabled:cursor-not-allowed"
+                    disabled={isEditingImg || isSubmitting}
                   >
-                    {generateBtnText}
+                    {isSubmitting ? "ENROLLING..." : generateBtnText}
                   </button>
                 </form>
               ) : (

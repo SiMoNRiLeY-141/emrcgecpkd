@@ -21,29 +21,66 @@ View the website at: [EMRC Website](https://emrcgecpkd.vercel.app)
 
 ## Environment Variables
 
-Create `.env.local` with the required values:
+Create `.env.local` (or `.env`) with the required values:
 
 ```bash
+# Server-only: never prefix these with NEXT_PUBLIC_.
+SUPABASE_URL=https://jfgkhseftiwquikjuhcv.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=<service_role_key>
+
+# Public: safe to ship to the browser.
 NEXT_PUBLIC_SUPABASE_URL=https://jfgkhseftiwquikjuhcv.supabase.co
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable_key>
-DATABASE_URL=postgresql://postgres:[YOUR-PASSWORD]@db.jfgkhseftiwquikjuhcv.supabase.co:5432/postgres
 ```
+
+The service role key bypasses Row Level Security. It is only read by server code
+(`src/lib/supabaseAdmin.js`, which throws if imported into a browser bundle) and
+by the image sync scripts. Do not expose it to client components.
 
 ## Database Setup
 
-This project uses Supabase for database storage.
+The database is Supabase (project ref `jfgkhseftiwquikjuhcv`). Schema and access
+rules live in `supabase/migrations/` and are applied in filename order — that
+directory is the source of truth. `schema.sql` is deprecated and must not be
+run; it describes the old, permissive grants.
 
-> [!IMPORTANT]
-> **Supabase API Grant Breaking Change**: In recent Supabase projects, tables in the `public` schema are no longer exposed to the Data (REST and GraphQL) API automatically. To allow the Next.js API routes (using the client-side `anon` role) to query and insert data, explicit SQL `GRANT` privileges must be set up.
+Access model after the migrations:
 
-To set up the database and permissions:
+| Table | anon / authenticated | service_role |
+| --- | --- | --- |
+| `news`, `committee` | `SELECT` (RLS: public read) | full |
+| `newsletter_subscribers`, `members`, `maintenance_requests`, `rate_limit_events` | no access | full |
 
-1. Navigate to the **SQL Editor** in your Supabase Dashboard.
-2. Open the [schema.sql](file:///d:/Gits/emrcgecpkd/schema.sql) file located in the root of this project.
-3. Copy and execute the SQL commands in the Supabase SQL Editor. This will:
-   - Create the necessary tables (`news`, `committee`, `newsletter_subscribers`, and `maintenance_requests`).
-   - Enable Row Level Security (RLS) and configure the access control policies.
-   - Explicitly grant privileges (`GRANT SELECT`, `GRANT INSERT`) to the `anon`, `authenticated`, and `service_role` database roles so they are exposed to the API correctly.
+All writes go through Next.js API routes (`/api/subscribe`, `/api/join-club`,
+`/api/maintenance`), which validate input, enforce per-IP throttling via the
+Postgres-backed `consume_rate_limit` function, and insert with the
+`service_role` key. The browser never holds a key that can write.
+
+### Applying migrations
+
+Requires the [Supabase CLI](https://supabase.com/docs/guides/cli) (Docker is
+needed for local stacks and `db diff`):
+
+```bash
+supabase link --project-ref jfgkhseftiwquikjuhcv
+supabase db push            # apply pending migrations
+supabase db diff --linked   # generate a new migration from a live change
+```
+
+The production project was hardened before this directory existed, so some
+versions are already in its history and some are missing. Mark the missing ones
+as applied once instead of re-running them:
+
+```bash
+supabase migration repair --status applied \
+  20260715000000 20260801000000 20260816175328
+```
+
+Run `supabase migration list` first; anything already listed as applied (for
+example `20260715110729`, `20261214104800`, `20261214105948`,
+`20261214110005`) must not be repaired again.
+
+A brand-new project only needs `supabase db push`.
 
 ## License
 

@@ -9,7 +9,6 @@ import {
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
-import supabase from "../lib/supabase";
 import { playClick, playHover, playSuccess } from "../utils/audio";
 
 const portalTitle = " CAMPUS MAINTENANCE TERMINAL";
@@ -36,6 +35,7 @@ const MaintenancePortal = () => {
   const [submitState, setSubmitState] = useState("idle"); // 'idle' | 'loading' | 'success' | 'error'
   const [errorMessage, setErrorMessage] = useState("");
   const [terminalLog, setTerminalLog] = useState([]);
+  const [honeypot, setHoneypot] = useState("");
 
   const addToLog = (msg) => {
     setTerminalLog((prev) =>
@@ -56,20 +56,26 @@ const MaintenancePortal = () => {
     addToLog("UPLOADING COORDINATES TO SUPABASE NODE...");
 
     try {
-      if (!supabase) {
-        throw new Error("SUPABASE_CLIENT_NOT_INITIALIZED");
-      }
-      const { error } = await supabase.from("maintenance_requests").insert([
-        {
+      const response = await fetch("/api/maintenance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           name: formData.name.trim(),
           department: formData.department.trim(),
           location: formData.location.trim(),
           issue: formData.issue.trim(),
-        },
-      ]);
-      if (error) {
-        throw error;
+          company: honeypot,
+        }),
+      });
+
+      const payload = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(
+          payload.error || "DISPATCH EXCEPTION ENCOUNTERED",
+        );
       }
+
       addToLog("TRANSMISSION ESTABLISHED. DISPATCH CODE: EMRC-OK.");
       playSuccess();
       setSubmitState("success");
@@ -226,6 +232,21 @@ const MaintenancePortal = () => {
                   onSubmit={handleSubmit}
                   className="custom-form max-w-[560px] mx-auto flex flex-col gap-4 font-mono text-sm pointer-events-auto"
                 >
+                  <div
+                    aria-hidden="true"
+                    className="absolute left-[-9999px] top-auto h-px w-px overflow-hidden"
+                  >
+                    <label>
+                      Company
+                      <input
+                        type="text"
+                        tabIndex={-1}
+                        autoComplete="off"
+                        value={honeypot}
+                        onChange={(e) => setHoneypot(e.target.value)}
+                      />
+                    </label>
+                  </div>
                   <div className="form-group w-full">
                     <input
                       type="text"

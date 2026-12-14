@@ -1,12 +1,19 @@
 // src/pages/api/news.js
 import { NEWS_CARD_SELECT } from "../../lib/supabaseContent";
 import supabase from "../../lib/supabase";
+import { withTimeout } from "../../lib/supabaseQuery";
 
 export default async function handler(req, res) {
   res.setHeader(
     "Cache-Control",
     "public, s-maxage=300, stale-while-revalidate=60",
   );
+
+  const method = req.method || "GET";
+  if (method !== "GET") {
+    res.setHeader("Allow", ["GET"]);
+    return res.status(405).json({ error: "Method not allowed" });
+  }
 
   try {
     const newsQuery = supabase.from("news").select(NEWS_CARD_SELECT);
@@ -15,7 +22,7 @@ export default async function handler(req, res) {
         ? newsQuery.order("created_at", { ascending: false })
         : newsQuery;
 
-    const { data, error } = await orderedNewsQuery;
+    const { data, error } = await withTimeout(orderedNewsQuery);
     if (error) {
       throw error;
     }

@@ -8,9 +8,9 @@ const subTitleText = "Govt. Engineering College, Sreekrishnapuram";
 
 const Header = () => {
   const logo1Url =
-    "https://jfgkhseftiwquikjuhcv.supabase.co/storage/v1/object/sign/assets/logos/emrc.webp?token=eyJraWQiOiJzdG9yYWdlLXVybC1zaWduaW5nLWtleV81ZjY3MzJmMi0zYjEzLTQzM2UtYTZhYy02MmRjYjgxZWU3NDciLCJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJhc3NldHMvbG9nb3MvZW1yYy53ZWJwIiwiaWF0IjoxNzY3ODAxNzk3LCJleHAiOjIwODMxNjE3OTd9.W7JCUShYHSVZwNLqBFRjbCuaRVwrb5LcQVgW0-vaHoA";
+    "https://jfgkhseftiwquikjuhcv.supabase.co/storage/v1/object/public/images/logos/emrc.webp";
   const logo2Url =
-    "https://jfgkhseftiwquikjuhcv.supabase.co/storage/v1/object/sign/assets/logos/gec.webp?token=eyJraWQiOiJzdG9yYWdlLXVybC1zaWduaW5nLWtleV81ZjY3MzJmMi0zYjEzLTQzM2UtYTZhYy02MmRjYjgxZWU3NDciLCJhbGciOiJIUzI1NiJ9.eyJ1cmwiOiJhc3NldHMvbG9nb3MvZ2VjLndlYnAiLCJpYXQiOjE3Njc4MDE5NDUsImV4cCI6MjA4MzE2MTk0NX0.UH7bIc1XdtoAHdOJi8IeLRGNjwuTRI0Fzrdrehdak5E";
+    "https://jfgkhseftiwquikjuhcv.supabase.co/storage/v1/object/public/images/logos/gec.webp";
 
   return (
     <div className="logo-container flex flex-col md:flex-row justify-between items-center gap-[15px] md:gap-5 mb-10 md:mb-[60px] py-[24px] md:py-4 px-6 md:px-12 hud-panel rounded-[24px] md:rounded-[100px] text-center md:text-left relative overflow-hidden">

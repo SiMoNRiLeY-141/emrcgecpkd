@@ -484,6 +484,8 @@ const ScrollScene3D = () => {
           magRings.push(magRing);
         }
         itemGroup.userData.magRings = magRings;
+        itemGroup.userData.bodyMat = boxMat;
+        itemGroup.userData.ringMat = magRingMat;
 
         // Inner glowing core
         const innerGeo = new THREE.CylinderGeometry(0.3, 0.3, 2.0, 16);
@@ -495,6 +497,7 @@ const ScrollScene3D = () => {
         });
         const inner = new THREE.Mesh(innerGeo, innerMat);
         itemGroup.add(inner);
+        itemGroup.userData.glowMat = innerMat;
 
         workshopsGroup.add(itemGroup);
         workshopMeshes.push(itemGroup);
@@ -850,28 +853,43 @@ const ScrollScene3D = () => {
         // Transition workshop card meshes
         workshopMeshes.forEach((mesh, index) => {
           const actColor = isLight ? colorsLight[index] : colorsDark[index];
+          const { bodyMat, glowMat, ringMat, coil } = mesh.userData;
 
-          gsap.to(mesh.children[0].material.color, {
+          gsap.to(coil.material.color, {
             r: ((actColor >> 16) & 255) / 255,
             g: ((actColor >> 8) & 255) / 255,
             b: (actColor & 255) / 255,
             duration: 0.8,
           });
 
-          gsap.to(mesh.children[1].material.color, {
+          gsap.to(glowMat.color, {
             r: ((actColor >> 16) & 255) / 255,
             g: ((actColor >> 8) & 255) / 255,
             b: (actColor & 255) / 255,
             duration: 0.8,
           });
 
-          gsap.to(mesh.children[1].material.emissive, {
+          gsap.to(glowMat.emissive, {
             r: isLight ? 0 : ((actColor >> 16) & 255) / 255,
             g: isLight ? 0 : ((actColor >> 8) & 255) / 255,
             b: isLight ? 0 : (actColor & 255) / 255,
             duration: 0.8,
           });
-          mesh.children[1].material.emissiveIntensity = isLight ? 0.0 : 0.8;
+          glowMat.emissiveIntensity = isLight ? 0.0 : 0.8;
+
+          gsap.to(ringMat.color, {
+            r: ((actColor >> 16) & 255) / 255,
+            g: ((actColor >> 8) & 255) / 255,
+            b: (actColor & 255) / 255,
+            duration: 0.8,
+          });
+
+          gsap.to(bodyMat.color, {
+            r: isLight ? 0.44 : 0.12,
+            g: isLight ? 0.5 : 0.16,
+            b: isLight ? 0.56 : 0.22,
+            duration: 0.8,
+          });
         });
 
         // Transition maintenance portal grid
@@ -898,25 +916,19 @@ const ScrollScene3D = () => {
           tube.material.emissiveIntensity = isLight ? 0.0 : 1.0;
         });
 
-        // Transition Group F (Committee hologram)
-        gsap.to(hologramCoreMat.color, {
-          r: ((accPrimary >> 16) & 255) / 255,
-          g: ((accPrimary >> 8) & 255) / 255,
-          b: (accPrimary & 255) / 255,
+        // Transition Group F (Committee analog oscilloscope)
+        gsap.to(scopeHousingMat.color, {
+          r: isLight ? 0.816 : 0.094,
+          g: isLight ? 0.816 : 0.102,
+          b: isLight ? 0.847 : 0.125,
           duration: 0.8,
         });
-        gsap.to(hologramCoreMat.emissive, {
-          r: isLight ? 0 : ((accPrimary >> 16) & 255) / 255,
-          g: isLight ? 0 : ((accPrimary >> 8) & 255) / 255,
-          b: isLight ? 0 : (accPrimary & 255) / 255,
+        gsap.to(scopeGridMat, {
+          opacity: isLight ? 0.35 : 0.45,
           duration: 0.8,
         });
-        hologramCoreMat.emissiveIntensity = isLight ? 0.0 : 1.2;
-
-        gsap.to(satMat.color, {
-          r: ((accSecondary >> 16) & 255) / 255,
-          g: ((accSecondary >> 8) & 255) / 255,
-          b: (accSecondary & 255) / 255,
+        gsap.to(waveMat, {
+          opacity: isLight ? 0.9 : 0.95,
           duration: 0.8,
         });
 

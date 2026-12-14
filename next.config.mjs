@@ -8,6 +8,10 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   compress: true,
+  // Keep the dev-tools indicator away from the bottom-left theme toggle.
+  devIndicators: {
+    position: "bottom-right",
+  },
   compiler: {
     removeConsole:
       process.env.NODE_ENV === "production"
@@ -16,7 +20,8 @@ const nextConfig = {
   },
   images: {
     unoptimized: false,
-    dangerouslyAllowLocalIP: true,
+    // Only needed when developing against a local Supabase (http://127.0.0.1).
+    dangerouslyAllowLocalIP: process.env.NODE_ENV !== "production",
     formats: ["image/avif", "image/webp"],
     // Add smaller breakpoints so Next can serve tighter image sizes for member cards.
     deviceSizes: [180, 256, 384, 640, 750, 828, 1080, 1200, 1920],
@@ -27,11 +32,6 @@ const nextConfig = {
         protocol: "https",
         hostname: "jfgkhseftiwquikjuhcv.supabase.co",
         pathname: "/storage/v1/object/public/**",
-      },
-      {
-        protocol: "https",
-        hostname: "jfgkhseftiwquikjuhcv.supabase.co",
-        pathname: "/storage/v1/object/sign/**",
       },
     ],
   },
